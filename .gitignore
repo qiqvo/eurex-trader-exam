@@ -1,0 +1,8 @@
+# The question catalogue is protected by copyright. It stays on your computer.
+*.pdf
+*.PDF
+pdfs/*
+!pdfs/README.md
+
+__pycache__/
+.DS_Store
