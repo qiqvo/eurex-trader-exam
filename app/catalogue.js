@@ -137,7 +137,7 @@
       }
       const pics = await picturesOf(page, lib.OPS, height);
       const boxes = pics.filter(p => p.w < 60 && p.x >= LEFT_COLUMN).sort((p, q) => p.y - q.y);
-      const ticks = pics.filter(p => p.w < 60 && p.x < LEFT_COLUMN);
+      const ticks = pics.filter(p => p.w < 60 && p.x < LEFT_COLUMN && p.y > HEADER);
       if (!boxes.length) continue;
 
       const events = [], answerLines = [], textLines = [], numbers = [];
@@ -159,12 +159,18 @@
         events.push({ y: Math.min(m.y, b ? b[0].y : m.y) - 0.5, kind: "question", number: m.number });
       }
       for (const l of textLines) events.push({ y: l.y, kind: "text", text: l.text });
+      // A tick is at the top of its row and the box in the middle, so they are further apart next to a long
+      // answer. Each tick belongs to the box nearest to it.
+      const ticksAt = new Map();
+      for (const t of ticks) {
+        const b = boxes.reduce((p, q) => Math.abs(q.y - t.y) < Math.abs(p.y - t.y) ? q : p);
+        ticksAt.set(b, (ticksAt.get(b) || 0) + 1);
+      }
       const blocks = blocksOf(answerLines);
       for (const b of boxes) {
         if (!square.has(n + b.id)) square.set(n + b.id, isSquare(await canvasOf(page, b.id)));
         const near = blocks.filter(k => Math.abs((k[0].y + k.at(-1).y) / 2 - b.y) < 9);
-        const tick = ticks.filter(t => Math.abs(t.y - b.y) < 13);
-        events.push({ y: b.y, kind: "answer", text: near.length === 1 ? joinLines(near[0].map(l => l.text)) : null, square: square.get(n + b.id), correct: tick.length === 1 });
+        events.push({ y: b.y, kind: "answer", text: near.length === 1 ? joinLines(near[0].map(l => l.text)) : null, square: square.get(n + b.id), ticks: ticksAt.get(b) || 0 });
       }
       for (const p of pics.filter(p => p.w >= 60)) events.push({ y: p.top, kind: "picture", url: pictureUrl(await canvasOf(page, p.id)) });
 
@@ -183,15 +189,15 @@
 
     const good = [];
     for (const q of questions) {
-      const right = q.answers.filter(a => a.correct).length, square = q.answers.some(a => a.square);
-      const sound = q.before.length && q.chapter && q.section && q.answers.length >= 2 && q.answers.every(a => a.text && a.square === square) && right >= 1;
+      const right = q.answers.filter(a => a.ticks).length, square = q.answers.some(a => a.square);
+      const sound = q.before.length && q.chapter && q.section && q.answers.length >= 2 && q.answers.every(a => a.text && a.square === square && a.ticks < 2) && right >= 1;
       if (!sound) { skipped.push(q.number); continue; }
       // The ticks count, not the symbols: a question with circles but more than one tick is multiple choice.
       const multi = square || right > 1;
       const r = {
         number: q.number, page: q.page, chapter: q.chapter.id, chapterName: q.chapter.name, section: `${q.section.id} ${q.section.name}`,
         type: multi ? "MC" : q.answers.length === 2 ? "TF" : "SC",
-        question: joinLines(q.before), options: q.answers.map(a => a.text), correct: q.answers.flatMap((a, i) => a.correct ? [i] : [])
+        question: joinLines(q.before), options: q.answers.map(a => a.text), correct: q.answers.flatMap((a, i) => a.ticks ? [i] : [])
       };
       if (q.picture) r.picture = q.picture;
       if (q.after.length) r.note = joinLines(q.after);
