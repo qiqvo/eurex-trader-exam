@@ -1,16 +1,28 @@
 "use strict";
-const TERMS = window.STUDY.terms;
 let Q = [], byN = new Map();   // questions of the open catalogue
 const $ = id => document.getElementById(id);
 const TYPE = { TF: "True/false", SC: "Single choice", MC: "Multiple choice" };
 const RULE = { TF: "True or false?", SC: "Select the one answer you think is right.", MC: "Select every answer you think is right. There can be more than one." };
 const chapterName = id => (Q.find(q => q.chapter === id) || {}).chapterName || id;
 
-// Exam set-up: number of questions per chapter and type.
-const EXAM = {
-  minutes: 20, pass: 0.75, max: { TF: 2, SC: 2, MC: 4 },
-  chapters: [{ id: "1", mix: { TF: 5, MC: 4, SC: 6 } }, { id: "2", mix: { TF: 4, MC: 8, SC: 8 } }]
+// The exams, with the rules printed at the front of each catalogue. title: how to tell which exam a PDF
+// belongs to. pass: share of the points you need. max: points per question. mix: questions per chapter and type.
+const EXAMS = {
+  eurex: {
+    name: "Eurex trader exam", title: /\beurex\b/i, study: window.STUDY,
+    site: { name: "Eurex website", url: "https://www.eurex.com/ex-en/trade/exchange-membership/trader-admission" },
+    minutes: 20, pass: 0.75, max: { TF: 2, SC: 2, MC: 4 },
+    chapters: [{ id: "1", mix: { TF: 5, MC: 4, SC: 6 } }, { id: "2", mix: { TF: 4, MC: 8, SC: 8 } }]
+  },
+  fwb: {
+    name: "FWB trader exam", title: /\bFWB\b|Frankfurter Wertpapierbörse/i, study: window.STUDY_FWB,
+    site: { name: "Deutsche Börse Cash Market website", url: "https://www.cashmarket.deutsche-boerse.com/cash-en/trading/admission-to-trading/Trader-Admission" },
+    minutes: 30, pass: 0.75, max: { TF: 2, SC: 2, MC: 4 },
+    chapters: [{ id: "1", mix: { TF: 2, MC: 4, SC: 9 } }, { id: "2", mix: { TF: 6, MC: 14, SC: 15 } }]
+  }
 };
+let EXAM = EXAMS.eurex;   // the chosen exam
+const examOf = c => Object.keys(EXAMS).find(id => EXAMS[id].title.test(c.title)) || "eurex";
 
 // picks: current answer per question in study mode. results: last outcome per question, also from exams.
 const fresh = () => ({ view: "practice", filter: "all", shuffle: false, deck: null, pos: 0, results: {}, picks: {}, exam: null });
@@ -94,7 +106,7 @@ function addFacts(questions, same) {
 
 /* ---------- test exam ---------- */
 function points(q, sel) {
-  if (q.type !== "MC") return isRight(q, sel) ? 2 : 0;
+  if (q.type !== "MC") return isRight(q, sel) ? EXAM.max[q.type] : 0;
   return Math.max(0, q.options.reduce((s, _, i) => s + (q.correct.includes(i) === sel.includes(i) ? 1 : -1), 0));
 }
 const examQ = () => S.exam.qs.map(n => byN.get(n));
@@ -181,7 +193,7 @@ function renderNote(q, reveal) {
   box.replaceChildren(
     el("p", { class: "context-title" }, "Study note"),
     ...(q.why ? [el("h3", null, "What the terms mean"),
-      el("dl", null, ...q.terms.map(t => el("div", null, el("dt", null, TERMS[t][0]), el("dd", null, TERMS[t][1])))),
+      el("dl", null, ...q.terms.map(t => el("div", null, el("dt", null, EXAM.study.terms[t][0]), el("dd", null, EXAM.study.terms[t][1])))),
       el("h3", null, "Why this is the answer"),
       ...q.why.split("\n").map(p => el("p", null, p))] : []),
     ...(q.grid ? [el("div", { class: "context-table-wrap" }, el("table", { class: "note-grid" },
@@ -257,10 +269,10 @@ const missed = () => pool("wrong").length ? button("Practise wrong answers", () 
 const toStudy = () => button("Back to study mode", () => show("practice"), "tertiary");
 const CARDS = {
   setup() {
-    const site = el("a", { href: "https://www.eurex.com/ex-en/trade/exchange-membership/trader-admission", target: "_blank", rel: "noopener" }, "Eurex website");
+    const site = el("a", { href: EXAM.site.url, target: "_blank", rel: "noopener" }, EXAM.site.name);
     const message = el("div", { class: "error-message setup-message", role: "alert" }, problem);
     if (!problem) message.hidden = true;
-    const first = el("li", null, "Download the trader exam question catalogue (“Questions and answers”, a PDF) from the ", site, ".");
+    const first = el("li", null, `Download the question catalogue for the ${EXAM.name} (“Questions and answers”, a PDF) from the `, site, ".");
     if (folder) return [...head("Getting started", "Add your question catalogue"), copy("The questions are not part of this project. You add the official PDF yourself."),
       el("ol", { class: "steps" }, first, el("li", null, "Put it into the ", el("code", null, "pdfs"), " folder of this project. Any file name works."), el("li", null, "Come back here and check again.")),
       message, actions(button("Check again", () => start(), ""))];
@@ -284,9 +296,10 @@ const CARDS = {
   intro() {
     const sum = (c, f) => Object.entries(c.mix).reduce((s, [t, n]) => s + n * f(t), 0);
     const rows = EXAM.chapters.map(c => [chapterName(c.id), c.mix.TF, c.mix.MC, c.mix.SC, sum(c, () => 1), sum(c, t => EXAM.max[t])]);
-    return [...head("Test exam", `35 questions in ${EXAM.minutes} minutes`),
-      copy("The questions are picked at random, in the same mix as the real exam. You see the results after you hand in. You pass with 75 percent of the points."),
-      table(["Subject", "TF", "MC", "SC", "Total", "Points"], [...rows, ["Total", ...[1, 2, 3, 4, 5].map(k => rows[0][k] + rows[1][k])]]),
+    const [tf, mc, sc, count, max] = [1, 2, 3, 4, 5].map(k => sumOf(rows, r => r[k]));
+    return [...head("Test exam", `${count} questions in ${EXAM.minutes} minutes`),
+      copy(`The questions are picked at random, in the same mix as the real exam. You see the results after you hand in. You pass with ${EXAM.pass * 100} percent of the points, so you need ${Math.ceil(max * EXAM.pass)} of ${max}.`),
+      table(["Subject", "TF", "MC", "SC", "Total", "Points"], [...rows, ["Total", tf, mc, sc, count, max]]),
       el("ul", null,
         el("li", null, "True/false (TF) and single choice (SC): 2 points if you get it right."),
         el("li", null, "Multiple choice (MC): up to 4 points. Each option you judge correctly, ticked or left empty, adds 1 point. Each one you judge wrongly takes 1 away. A question never goes below 0.")),
@@ -306,7 +319,7 @@ const CARDS = {
     return [...head("Test exam result", ok ? "Passed" : "Not passed"),
       copy((x.late ? "Time ran out and the exam was handed in automatically." : `Time used: ${mmss(x.done - x.start)}.`) + ` You answered ${answered()} of ${qs.length} questions.`),
       el("div", { class: "score-row" }, el("span", { class: "score-number " + (ok ? "passed" : "failed") }, `${Math.floor(p / max * 100)}%`),
-        el("span", { class: "score-label" }, `${p} of ${max} points. You need 75%.`)),
+        el("span", { class: "score-label" }, `${p} of ${max} points. You need ${EXAM.pass * 100}%.`)),
       table(["Subject", "Fully correct", "Points"], [...EXAM.chapters.map(c => row(chapterName(c.id), qs.filter(q => q.chapter === c.id))), row("Total", qs)]),
       actions(button("Review the questions", () => examGo(0), ""), missed(), button("New test exam", () => show("intro")), toStudy())];
   }
@@ -356,16 +369,19 @@ document.addEventListener("keydown", e => {
 setInterval(tick, 500);
 document.addEventListener("visibilitychange", tick);
 
-/* ---------- catalogue ---------- */
-const SAVED = "trader-exam-practice:catalogue";
-let folder = false, files = [], problem = "";   // folder: started with start.py, which lists the PDFs
+/* ---------- exam and catalogue ---------- */
+const CHOSEN = "trader-exam-practice:exam";
+// The catalogue used last, kept for each exam. Eurex has the name from the time when it was the only exam.
+const saved = id => "trader-exam-practice:catalogue" + (id === "eurex" ? "" : ":" + id);
+let folder = false, files = [], unreadable = "", problem = "";   // folder: started with start.py, which lists the PDFs
 
 const label = c => [c.version && `Version ${c.version}`, c.date].filter(Boolean).join(" · ") || c.name;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const checksum = s => Catalogue.idOf({ question: s, options: [], correct: [] });
+const chosen = () => { const id = store.get(CHOSEN); return EXAMS[id] ? id : null; };
 
 function addNotes(c) {
-  const { notes, version, answers } = window.STUDY, byNumber = new Map(Object.values(notes).map(n => [n.n, n]));
+  const { notes, version, answers } = EXAM.study, byNumber = new Map(Object.values(notes).map(n => [n.n, n]));
   const pattern = checksum(c.questions.map(q => q.number + q.type + q.correct.join("")).join("x"));
   const translation = c.version === version && pattern === answers, where = new Map();   // note number -> question number
   for (const q of c.questions) {
@@ -374,10 +390,22 @@ function addNotes(c) {
     Object.assign(q, note);
   }
   // Fun facts are worked out from the questions in this PDF.
-  const same = window.STUDY.same.filter(s => s.notes.every(n => where.has(n))).map(s => ({ numbers: s.notes.map(n => where.get(n)), fact: s.fact }));
+  const same = EXAM.study.same.filter(s => s.notes.every(n => where.has(n))).map(s => ({ numbers: s.notes.map(n => where.get(n)), fact: s.fact }));
   addFacts(c.questions, same);
 }
+function setExam(id) {
+  EXAM = EXAMS[id]; store.set(CHOSEN, id);
+  document.title = EXAM.name; $("exam-picker").value = id;
+}
+// Opens the catalogue used last for this exam, or asks for one.
+function openExam(id) {
+  const last = store.get(saved(id)), own = files.filter(f => examOf(f) === id);
+  const c = folder ? own.find(f => last && f.name === last.name) || own[0] : last && last.questions && examOf(last) === id && last;
+  if (c) return openCatalogue(c);
+  setExam(id); setup(unreadable);
+}
 function openCatalogue(c) {
+  setExam(examOf(c));
   addNotes(c);
   Q = c.questions; byN = new Map(Q.map(q => [q.number, q]));
   KEY = "trader-exam-practice:" + checksum(Q.map(q => q.id).join("x"));
@@ -395,14 +423,14 @@ function openCatalogue(c) {
   save(); render(); tick();
 }
 function renderCatalogue(c) {
-  const box = $("catalogue");
-  if (files.length > 1) {
-    const s = el("select", { "aria-label": "Question catalogue" }, ...files.map((f, i) => el("option", { value: i }, f.label)));
-    s.value = files.indexOf(c);
-    s.addEventListener("change", () => { store.set(SAVED, { name: files[s.value].name }); openCatalogue(files[s.value]); });
+  const box = $("catalogue"), id = examOf(c), own = files.filter(f => examOf(f) === id);
+  if (own.length > 1) {
+    const s = el("select", { "aria-label": "Question catalogue" }, ...own.map((f, i) => el("option", { value: i }, f.label)));
+    s.value = own.indexOf(c);
+    s.addEventListener("change", () => { store.set(saved(id), { name: own[s.value].name }); openCatalogue(own[s.value]); });
     box.replaceChildren(s);
   } else if (folder) box.replaceChildren(label(c));
-  else box.replaceChildren(label(c) + " · ", el("button", { class: "link-button", type: "button", onclick: () => { store.set(SAVED, null); setup(); } }, "Change PDF"));
+  else box.replaceChildren(label(c) + " · ", el("button", { class: "link-button", type: "button", onclick: () => { store.set(saved(id), null); setup(); } }, "Change PDF"));
 }
 function setup(message = "") {
   problem = message; KEY = null; S = fresh(); Q = []; byN = new Map();
@@ -417,26 +445,28 @@ async function parse(data, name) {
 async function openFile(file) {
   try {
     const c = await parse(await file.arrayBuffer(), file.name);
-    store.set(SAVED, c); openCatalogue(c);
+    store.set(saved(examOf(c)), c); openCatalogue(c);
   } catch (e) { setup(`${file.name}: ${e.message}`); }
 }
 async function start() {
   let names = null;
   try { const r = await fetch("/pdfs.json", { cache: "no-store" }); if (r.ok) names = await r.json(); } catch (e) {}
-  folder = Array.isArray(names);
-  const saved = store.get(SAVED);
-  if (!folder) return saved && saved.questions ? openCatalogue(saved) : setup();
-
-  const errors = []; files = [];
-  for (const name of names) {
+  folder = Array.isArray(names); files = [];
+  const errors = [];
+  for (const name of names || []) {
     try { files.push(await parse(await (await fetch("/pdfs/" + encodeURIComponent(name), { cache: "no-store" })).arrayBuffer(), name)); }
     catch (e) { errors.push(`${name}: ${e.message}`); }
   }
-  if (!files.length) return setup(errors.join(" "));
+  unreadable = errors.join(" ");
   const day = c => c.date.split(".").reverse().join("");
   files.sort((p, q) => day(q).localeCompare(day(p)) || p.name.localeCompare(q.name));
   files.forEach(f => { f.label = label(f); });
-  files.forEach(f => { if (files.filter(g => label(g) === label(f)).length > 1) f.label = `${label(f)} · ${f.name}`; });
-  openCatalogue(files.find(f => saved && f.name === saved.name) || files[0]);
+  files.forEach(f => { if (files.filter(g => examOf(g) === examOf(f) && label(g) === label(f)).length > 1) f.label = `${label(f)} · ${f.name}`; });
+  // Without a choice yet, the exam follows from the catalogue used last or the newest PDF in the folder.
+  const last = store.get(saved("eurex"));
+  openExam(chosen() || examOf(files.find(f => last && f.name === last.name) || files[0] || last || {}));
 }
+$("exam-picker").append(...Object.entries(EXAMS).map(([id, e]) => el("option", { value: id }, e.name)));
+$("exam-picker").addEventListener("change", e => openExam(e.target.value));
+if (chosen()) setExam(chosen());   // show it while the PDFs are being read
 start();

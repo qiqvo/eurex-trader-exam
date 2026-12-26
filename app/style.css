@@ -665,9 +665,9 @@ fieldset .choice-card { height: 100%; }
   .context th, .context td { min-width: 0; padding: 8px 7px; }
 }
 
-/* Choosing the catalogue */
+/* Choosing the exam and the catalogue */
 .link-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; }
-.source-tag select { max-width: 260px; min-height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; }
+.topbar select { max-width: 260px; min-height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; letter-spacing: inherit; }
 .context img { display: block; max-width: 100%; height: auto; }
 .steps { max-width: 620px; margin: 22px 0 0; padding-left: 21px; font-size: 15px; line-height: 1.6; }
 .steps li + li { margin-top: 12px; }
@@ -681,5 +681,5 @@ fieldset .choice-card { height: 100%; }
 @media (max-width: 640px) {
   .topbar { flex-wrap: wrap; gap: 10px; }
   .source-tag { max-width: 100%; text-align: left; }
-  .source-tag select { max-width: calc(100vw - 24px); font-size: 16px; }
+  .topbar select { max-width: calc(100vw - 24px); font-size: 16px; }
 }

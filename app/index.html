@@ -12,7 +12,7 @@
     <header class="topbar">
       <div class="topbar-brand">
         <span class="brand-mark" aria-hidden="true">T</span>
-        <span>Eurex trader exam</span>
+        <select id="exam-picker" aria-label="Exam"></select>
       </div>
       <span class="source-tag" id="catalogue"></span>
     </header>
@@ -86,12 +86,13 @@
 
       <section class="summary-card" id="summary-panel" hidden></section>
 
-      <p class="source-note" id="source-note">The questions come from your own copy of the catalogue, which stays on your computer. Study notes are written by AI, not by the exchange. If a note and the catalogue disagree, the catalogue counts for the exam. This is an independent project and is not affiliated with Eurex or Deutsche Börse.</p>
+      <p class="source-note" id="source-note">The questions come from your own copy of the catalogue, which stays on your computer. Study notes are written by AI, not by the exchange. If a note and the catalogue disagree, the catalogue counts for the exam. This is an independent project and is not affiliated with Eurex, the Frankfurt Stock Exchange or Deutsche Börse.</p>
     </main>
   </div>
   <script src="vendor/pdf.js"></script>
   <script src="catalogue.js"></script>
   <script src="notes.js"></script>
+  <script src="notes-fwb.js"></script>
   <script src="facts.js"></script>
   <script src="app.js"></script>
 </body>
