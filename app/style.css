@@ -644,6 +644,8 @@ fieldset .choice-card { height: 100%; }
 .study-note .differs { margin-top: 18px; padding: 12px 14px; border: 1px solid #e2d3a8; border-radius: 9px; background: #fdf8e8; }
 .study-note .differs h3 { margin-top: 0; color: inherit; }
 .study-note .note-source { margin-top: 16px; color: var(--muted); font-size: 12px; }
+.study-note .fun-fact { margin-top: 18px; padding: 12px 14px; border-radius: 9px; background: var(--teal-pale); }
+.study-note .fun-fact h3 { margin-top: 0; }
 .context .note-grid { margin-top: 12px; max-width: 620px; }
 .source-note a { color: inherit; }
 [tabindex="-1"]:focus { outline: none; }

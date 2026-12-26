@@ -86,6 +86,12 @@ function go(pos) {
   S.pos = Math.max(0, pos); show("practice");
 }
 
+function addFacts(questions, same) {
+  const sum = t => EXAM.chapters.reduce((s, c) => s + c.mix[t] * EXAM.max[t], 0);
+  const facts = Facts.find(questions, { same, points: { mc: sum("MC"), all: sum("TF") + sum("SC") + sum("MC") } });
+  for (const q of questions) q.fact = facts.get(q.number);
+}
+
 /* ---------- test exam ---------- */
 function points(q, sel) {
   if (q.type !== "MC") return isRight(q, sel) ? 2 : 0;
@@ -169,21 +175,22 @@ function renderFeedback(q, sel, reveal, pts) {
 }
 function renderNote(q, reveal) {
   const box = $("study-note");
-  reveal = reveal && !!q.why;
+  reveal = reveal && !!(q.why || q.fact);
   box.hidden = !reveal;
   if (!reveal) return box.replaceChildren();
   box.replaceChildren(
     el("p", { class: "context-title" }, "Study note"),
-    el("h3", null, "What the terms mean"),
-    el("dl", null, ...q.terms.map(t => el("div", null, el("dt", null, TERMS[t][0]), el("dd", null, TERMS[t][1])))),
-    el("h3", null, "Why this is the answer"),
-    ...q.why.split("\n").map(p => el("p", null, p)),
+    ...(q.why ? [el("h3", null, "What the terms mean"),
+      el("dl", null, ...q.terms.map(t => el("div", null, el("dt", null, TERMS[t][0]), el("dd", null, TERMS[t][1])))),
+      el("h3", null, "Why this is the answer"),
+      ...q.why.split("\n").map(p => el("p", null, p))] : []),
     ...(q.grid ? [el("div", { class: "context-table-wrap" }, el("table", { class: "note-grid" },
       el("thead", null, el("tr", null, ...q.grid.head.map(h => el("th", { scope: "col" }, h)))),
       el("tbody", null, ...q.grid.rows.map(r => el("tr", null, ...r.map(c => el("td", null, c)))))))] : []),
     ...(q.ex ? [el("h3", null, "Example"), el("p", null, q.ex)] : []),
     ...(q.diff ? [el("div", { class: "differs" }, el("h3", null, "Catalogue and current rules differ"), el("p", null, q.diff))] : []),
-    el("p", { class: "note-source" }, `Written by AI, not part of the catalogue. Source: ${q.src}.`));
+    ...(q.why ? [el("p", { class: "note-source" }, `Written by AI, not part of the catalogue. Source: ${q.src}.`)] : []),
+    ...(q.fact ? [el("div", { class: "fun-fact" }, el("h3", null, "Fun fact"), el("p", null, q.fact))] : []));
 }
 const short = t => t.length > 90 ? t.slice(0, 88) + "…" : t;
 function renderTools() {
@@ -283,6 +290,7 @@ const CARDS = {
       el("ul", null,
         el("li", null, "True/false (TF) and single choice (SC): 2 points if you get it right."),
         el("li", null, "Multiple choice (MC): up to 4 points. Each option you judge correctly, ticked or left empty, adds 1 point. Each one you judge wrongly takes 1 away. A question never goes below 0.")),
+      el("p", { class: "summary-copy", style: "margin-top:16px" }, el("strong", null, "Fun fact: "), `a guess never costs you points. If you have no idea in a multiple-choice question, tick every option. The worst you can get is 0, and across your catalogue it brings ${Facts.tickAll(Q)} of 4 points on average.`),
       ...(enough() ? [] : [el("p", { class: "error-message setup-message" }, "This catalogue does not have enough questions of each type for a full exam.")]),
       actions(enough() ? button("Start exam", startExam, "") : null, toStudy())];
   },
@@ -359,11 +367,15 @@ const checksum = s => Catalogue.idOf({ question: s, options: [], correct: [] });
 function addNotes(c) {
   const { notes, version, answers } = window.STUDY, byNumber = new Map(Object.values(notes).map(n => [n.n, n]));
   const pattern = checksum(c.questions.map(q => q.number + q.type + q.correct.join("")).join("x"));
-  const translation = c.version === version && pattern === answers;
+  const translation = c.version === version && pattern === answers, where = new Map();   // note number -> question number
   for (const q of c.questions) {
     const { n, ...note } = notes[q.id] || (translation && byNumber.get(q.number)) || {};
+    if (n) where.set(n, q.number);
     Object.assign(q, note);
   }
+  // Fun facts are worked out from the questions in this PDF.
+  const same = window.STUDY.same.filter(s => s.notes.every(n => where.has(n))).map(s => ({ numbers: s.notes.map(n => where.get(n)), fact: s.fact }));
+  addFacts(c.questions, same);
 }
 function openCatalogue(c) {
   addNotes(c);

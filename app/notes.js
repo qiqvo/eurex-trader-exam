@@ -117,6 +117,18 @@ notes: {
 "2aj716wnntf": {"n": 104, "terms": ["improve", "improveperiod"], "why": "The three steps are the whole process in order: agree with the client, give the market a moment to offer better prices, then execute in the order book.", "src": "T7 Functional Reference 8.1.2"},
 "9r9x4cdc4b": {"n": 105, "terms": ["improve", "bestex"], "why": "The question asks for what does not apply. The announcement is how others find out, so they can offer the client a better price. If it were secret, there would be no competition.", "src": "Conditions for Trading 2.7 (3)"}
 },
+// Questions that test the same fact, by note number.
+same: [
+{"notes": [29, 30, 31, 32], "fact": "rest on the same fact: the trade request always comes before the orders."},
+{"notes": [35, 37], "fact": "use the same rule: with a loss above €25,000, you have up to 3 hours instead of 30 minutes."},
+{"notes": [36, 38], "fact": "test the same fact: only the disadvantaged party can apply."},
+{"notes": [50, 56], "fact": "test the same fact: complex instruments have no auction."},
+{"notes": [57, 91, 93], "fact": "test the same fact: price/time priority is not the rule for every product."},
+{"notes": [65, 71], "fact": "test the same fact: there are no stop orders for options."},
+{"notes": [66, 74], "fact": "test the same fact: Book-or-Cancel needs a limit."},
+{"notes": [79, 81], "fact": "answer each other: volatility interruptions are triggered only in simple futures instruments."},
+{"notes": [88, 94], "fact": "test the same fact: an auction does not fill every market order."}
+],
 terms: {
 "tso": ["Trading Surveillance Office", "The exchange body that watches trading and settlement, collects the data and investigates. It reports what it finds but does not punish anyone."],
 "dc": ["Disciplinary Committee", "The exchange body that punishes rule breaches. German law gives it three sanctions: a reprimand, a fine of up to €1 million, or exclusion from trading for up to 30 trading days."],

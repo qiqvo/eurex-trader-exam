@@ -28,6 +28,7 @@ No Python? Open `app/index.html` in your browser and choose the PDF there.
 - **Study mode:** answer a question, check it, and see which answers are right. Practise everything, one section, or only the questions you got wrong, in the original or a random order.
 - **Test exam:** 35 random questions in 20 minutes, with the question mix, points and 75% pass mark of the real exam. You can review every question afterwards.
 - **Study notes:** what the terms mean, why the answer is right, and often an example.
+- **Fun facts:** patterns in the questions, such as words that usually mark a wrong answer. The app counts them in your PDF, so they fit the version you use.
 - **Progress:** saved in your browser.
 
 ## Which catalogues work
