@@ -11,6 +11,15 @@
   const LINE = 14;          // lines closer than this belong to the same answer
 
   const joinLines = lines => lines.reduce((s, t) => !s ? t : /\S-$/.test(s) ? s + t : s + " " + t, "");
+  // Lines closer than LINE form one block: one answer, or the text of one question.
+  function blocksOf(lines) {
+    const blocks = [];
+    for (const l of lines) {
+      const b = blocks.at(-1);
+      if (b && l.y - b.at(-1).y < LINE) b.push(l); else blocks.push([l]);
+    }
+    return blocks;
+  }
 
   // Same words, same id: spaces, hyphens and punctuation do not matter. Used to find the study note.
   function idOf(q) {
@@ -124,28 +133,33 @@
       }
       if (n === 2) {
         const head = lines.filter(l => l.y < HEADER).map(l => textOf(l.w)).join(" ");
-        version = (head.match(/\b\d+\.\d+(?!\.)\b/) || [""])[0];
+        version = (head.match(/\bVersion (\d+(?:\.\d+)?)\b/i) || [])[1] || (head.match(/\b\d+\.\d+(?!\.)\b/) || [""])[0];
       }
       const pics = await picturesOf(page, lib.OPS, height);
       const boxes = pics.filter(p => p.w < 60 && p.x >= LEFT_COLUMN).sort((p, q) => p.y - q.y);
       const ticks = pics.filter(p => p.w < 60 && p.x < LEFT_COLUMN);
       if (!boxes.length) continue;
 
-      const events = [], answerLines = [];
+      const events = [], answerLines = [], textLines = [], numbers = [];
       for (const l of lines.filter(l => l.y > HEADER)) {
         const left = l.w.filter(w => w.x < LEFT_COLUMN), rest = l.w.filter(w => w.x >= LEFT_COLUMN);
-        const all = textOf(l.w), h = all.match(/^(\d)(\.\d)? +(\D.*)$/), num = textOf(left).match(/^(\d+)\.$/);
-        if (h && !num && left.length) { events.push({ y: l.y, kind: h[2] ? "section" : "chapter", id: h[1] + (h[2] || ""), text: h[3] }); continue; }
-        if (num) events.push({ y: l.y - 0.5, kind: "question", number: +num[1] });
+        // Headings: chapter "2", section "2.1", and in some catalogues a third level, "2.1.3".
+        const all = textOf(l.w), h = all.match(/^(\d)((?:\.\d{1,2})*) +(\D.*)$/), num = textOf(left).match(/^(\d+)\.$/);
+        if (h && !num && left.length) { events.push({ y: l.y, kind: h[2] ? "section" : "chapter", id: h[1] + h[2], text: h[3] }); continue; }
+        if (num) numbers.push({ y: l.y, number: +num[1] });
         if (!rest.length) continue;
-        if (rest[0].x < ANSWER) events.push({ y: l.y, kind: "text", text: textOf(rest) });
+        if (rest[0].x < ANSWER) textLines.push({ y: l.y, text: textOf(rest) });
         else answerLines.push({ y: l.y, text: textOf(rest) });
       }
-      const blocks = [];
-      for (const l of answerLines) {
-        const b = blocks.at(-1);
-        if (b && l.y - b.at(-1).y < LINE) b.push(l); else blocks.push([l]);
+      // Some catalogues put the number beside the middle of the question text, not its first line.
+      // So a question starts at the top of the block of text that its number sits in.
+      const textBlocks = blocksOf(textLines);
+      for (const m of numbers) {
+        const b = textBlocks.find(k => m.y > k[0].y - LINE && m.y < k.at(-1).y + LINE);
+        events.push({ y: Math.min(m.y, b ? b[0].y : m.y) - 0.5, kind: "question", number: m.number });
       }
+      for (const l of textLines) events.push({ y: l.y, kind: "text", text: l.text });
+      const blocks = blocksOf(answerLines);
       for (const b of boxes) {
         if (!square.has(n + b.id)) square.set(n + b.id, isSquare(await canvasOf(page, b.id)));
         const near = blocks.filter(k => Math.abs((k[0].y + k.at(-1).y) / 2 - b.y) < 9);
@@ -169,9 +183,11 @@
 
     const good = [];
     for (const q of questions) {
-      const right = q.answers.filter(a => a.correct).length, multi = q.answers.some(a => a.square);
-      const sound = q.before.length && q.chapter && q.section && q.answers.length >= 2 && q.answers.every(a => a.text && a.square === multi) && right >= 1 && (multi || right === 1);
+      const right = q.answers.filter(a => a.correct).length, square = q.answers.some(a => a.square);
+      const sound = q.before.length && q.chapter && q.section && q.answers.length >= 2 && q.answers.every(a => a.text && a.square === square) && right >= 1;
       if (!sound) { skipped.push(q.number); continue; }
+      // The ticks count, not the symbols: a question with circles but more than one tick is multiple choice.
+      const multi = square || right > 1;
       const r = {
         number: q.number, page: q.page, chapter: q.chapter.id, chapterName: q.chapter.name, section: `${q.section.id} ${q.section.name}`,
         type: multi ? "MC" : q.answers.length === 2 ? "TF" : "SC",
